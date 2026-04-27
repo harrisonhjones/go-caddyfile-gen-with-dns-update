@@ -1,0 +1,6 @@
+github.com/libdns/libdns v1.2.0-alpha.1.0.20250917210354-fce8af8a49e7 h1:L7l4MPGneGtS2R9gqUqlt8w1Dz6MfJbfSoytCoP3xRs=
+github.com/libdns/libdns v1.2.0-alpha.1.0.20250917210354-fce8af8a49e7/go.mod h1:4Bj9+5CQiNMVGf87wjX4CY3HQJypUHRuLvlsfsZqLWQ=
+github.com/libdns/unifi v1.1.0 h1:3NoSXUB3wATKO1kjazJrq6pt/Eh7SOZH1gHp4U3VWEM=
+github.com/libdns/unifi v1.1.0/go.mod h1:cC1B7R9LVqfRUzTT4SUIvQYD5bRpZ6gb/XFnW/+vUxE=
+harrisonhjones.com/go-common v0.0.0-20260416182558-9ccedeb81fa8 h1:G1HeTkjt8/rEpZzFri1TRpopszUH5x4ykR9x3A9XgEc=
+harrisonhjones.com/go-common v0.0.0-20260416182558-9ccedeb81fa8/go.mod h1:CZ//BY9rho6ZuOtiRXB/XElAkeTbVaM1E9f7dv7JDs0=

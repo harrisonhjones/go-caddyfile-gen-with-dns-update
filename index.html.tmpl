@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ .Domain }}</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 600px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        color: #222;
+      }
+      h1 { font-size: 1.4rem; }
+      h2 { font-size: 1.1rem; margin-top: 1.5rem; color: #555; }
+      ul { list-style: none; padding: 0; }
+      li { margin: 0.4rem 0; }
+      a { color: #0366d6; text-decoration: none; }
+      a:hover { text-decoration: underline; }
+    </style>
+  </head>
+  <body>
+    <h1>{{ .Domain }}</h1>
+
+    <h2>External</h2>
+    <ul>
+      {{- range .Sites }}{{ if and .External (proxy .) }}
+      <li><a href="https://{{ .Subdomain }}.{{ $.Domain }}">{{ .Subdomain }}</a></li>
+      {{- end }}{{ end }}
+    </ul>
+
+    <h2>Internal</h2>
+    <ul>
+      {{- range .Sites }}{{ if and (not .External) (proxy .) }}
+      <li><a href="https://{{ .Subdomain }}.{{ $.Domain }}">{{ .Subdomain }}</a></li>
+      {{- end }}{{ end }}
+    </ul>
+  </body>
+</html>

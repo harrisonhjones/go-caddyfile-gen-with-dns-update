@@ -1,0 +1,3 @@
+caddy-gen*
+Caddyfile*
+!*.tmpl
