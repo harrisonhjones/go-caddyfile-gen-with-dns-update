@@ -28,6 +28,16 @@
         abort
     }
     {{ end }}
+    {{- if .InternalPaths }}
+    @{{ .Subdomain }}-internal-paths-external {
+        host {{ $host }}
+        path{{ range .InternalPaths }} {{ . }}{{ end }}
+        not remote_ip {{ $.InternalCIDR }}
+    }
+    handle @{{ .Subdomain }}-internal-paths-external {
+        abort
+    }
+    {{ end }}
     @{{ .Subdomain }} host {{ $host }}
     handle @{{ .Subdomain }} {
         reverse_proxy {{ .Addr }}

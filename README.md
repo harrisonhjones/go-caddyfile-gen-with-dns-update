@@ -9,7 +9,7 @@ A small Go program that generates a [Caddyfile](https://caddyserver.com/docs/cad
 - `index.html.tmpl` — template for the generated `index.html` landing page
 - Both templates are embedded into the binary at compile time, so only the binary and `config.json` are needed on the server
 
-Internal-only services use Caddy's `abort` pattern to silently drop external requests. External services are proxied without restriction.
+Internal-only services use Caddy's `abort` pattern to silently drop external requests. External services are proxied without restriction by default, but individual paths can also be marked internal-only with `internal-paths`.
 
 DNS records are synced automatically via the UniFi API when `UNIFI_API_KEY` and `UNIFI_SITE_ID` are set. If they are not set, the example (in-memory) provider is used and the required DNS records are printed at the end for manual entry.
 
@@ -32,10 +32,24 @@ Site entry fields:
 | `subdomain` | string | Subdomain prefix |
 | `external` | bool | Whether the site is publicly accessible |
 | `addr` | string | Upstream address (`host:port`) |
+| `internal-paths` | string array | Paths that remain internal-only even when `external` is true. Uses Caddy `path` matcher syntax |
 | `manage-dns` | bool | Whether to sync a DNS record for this site (default: true) |
 | `proxy` | bool | Whether to create a reverse proxy entry in the Caddyfile (default: true). Set to false to manage DNS only |
 
 A site with `proxy: false` and `manage-dns: false` is a no-op and will produce a warning.
+
+For example, this keeps an external site public except for an admin area and private API:
+
+```json
+{
+  "subdomain": "app",
+  "external": true,
+  "addr": "192.168.0.123:8080",
+  "internal-paths": ["/admin", "/admin/*", "/api/private/*"]
+}
+```
+
+Paths are matched using Caddy's `path` matcher. A path such as `/admin` matches that exact path; use `/admin/*` to include everything beneath it. Requests from outside the internal CIDR to these paths are aborted before the reverse proxy handler.
 
 Environment variables:
 
