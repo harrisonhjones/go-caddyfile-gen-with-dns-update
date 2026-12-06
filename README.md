@@ -11,6 +11,8 @@ A small Go program that generates a [Caddyfile](https://caddyserver.com/docs/cad
 
 Internal-only services use Caddy's `abort` pattern to silently drop external requests. External services are proxied without restriction by default, but individual paths can also be marked internal-only with `internal-paths`.
 
+The generated `index.html` lists links alphabetically by subdomain (case-insensitively) within the External and Internal groups. `config.json` order is preserved for Caddyfile generation and DNS sync.
+
 DNS records are synced automatically via the UniFi API when `UNIFI_API_KEY` and `UNIFI_SITE_ID` are set. If they are not set, the example (in-memory) provider is used and the required DNS records are printed at the end for manual entry.
 
 ## Configuration
