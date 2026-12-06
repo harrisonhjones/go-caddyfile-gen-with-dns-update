@@ -52,11 +52,12 @@ const (
 
 // Site describes a single subdomain to proxy.
 type Site struct {
-	Subdomain string `json:"subdomain"`
-	External  bool   `json:"external"`
-	Addr      string `json:"addr"`
-	ManageDNS *bool  `json:"manage-dns"` // default: true
-	Proxy     *bool  `json:"proxy"`      // default: true; if false, skips Caddyfile entry but still manages DNS
+	Subdomain     string   `json:"subdomain"`
+	External      bool     `json:"external"`
+	Addr          string   `json:"addr"`
+	InternalPaths []string `json:"internal-paths"` // paths that remain internal-only when external is true
+	ManageDNS     *bool    `json:"manage-dns"`     // default: true
+	Proxy         *bool    `json:"proxy"`          // default: true; if false, skips Caddyfile entry but still manages DNS
 }
 
 // Config holds all settings loaded from config.json.
