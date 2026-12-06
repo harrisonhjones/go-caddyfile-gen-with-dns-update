@@ -76,6 +76,33 @@ Set `mtls: true` on a site to require client certificates. When any proxied site
 ```
 
 The CA file must exist on the Caddy host and be readable by Caddy. Clients must present a certificate signed by that CA; Caddy rejects connections without a valid client certificate (`require_and_verify`). Each mTLS site is emitted as an exact-host site block so its TLS client-auth policy does not affect other sites. If an mTLS site also uses `internal-paths`, those path restrictions are enforced inside its exact-host block.
+
+On the generated index page, a green closed-lock icon marks a site with `mtls: true`. An amber open-lock icon marks a site that does not use mTLS. Hovering the icon shows its status.
+
+### Client certificates
+
+`scripts/create-client-cert.sh` creates a client certificate signed by Caddy's local **root** CA, verifies it, and exports a PKCS#12 bundle for the client device. It uses the root CA rather than Caddy's short-lived intermediate so the client certificate remains usable after intermediate rotation.
+
+```sh
+CA_DIR=/data/caddy/pki/authorities/local \
+OUT_DIR=/tmp/client-certs \
+./scripts/create-client-cert.sh hhjones-gka6
+```
+
+The hostname argument is lowercased and used in the output filenames: `client-hhjones-gka6.key`, `.csr`, `.crt`, and `.p12`. If omitted, the local machine's hostname is used. The script requires `openssl` and read access to `root.crt` and `root.key` in `CA_DIR`.
+
+Optional environment variables:
+
+| Variable | Default | Description |
+|---|---|---|
+| `CA_DIR` | `/data/caddy/pki/authorities/local` | Directory containing Caddy's `root.crt` and `root.key` |
+| `OUT_DIR` | `./client-certs` | Directory for generated client files |
+| `CN` | `5058cl.hhj.me` | Common name placed in the client certificate |
+| `DAYS` | `365` | Certificate validity period |
+| `FORCE` | unset | Set to `1` to replace existing client files |
+
+Import the resulting `.p12` file into the client's browser or operating-system certificate store. It contains the client private key and is protected by the export password you choose. Keep `root.key`, `intermediate.key`, and the client private key secure; only the `.p12` file needs to be copied to the client device. Run the script on a machine with `openssl` and read access to the CA files; if `/data/caddy/...` is only visible inside the Caddy container, point `CA_DIR` at the corresponding host mount or run it in an environment that has `openssl`.
+
 ### Site icons
 
 The optional `icon` field adds a small image next to the site's link on the generated index page. It accepts either an HTTP(S) URL or a local image path:

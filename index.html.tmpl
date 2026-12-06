@@ -1,3 +1,10 @@
+{{- define "mtls-status" -}}
+{{- if .Mtls -}}
+<span class="mtls-indicator mtls-locked" role="img" aria-label="mTLS enabled" title="mTLS enabled"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="11" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
+{{- else -}}
+<span class="mtls-indicator mtls-unlocked" role="img" aria-label="mTLS disabled" title="mTLS disabled"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="11" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg></span>
+{{- end -}}
+{{- end -}}
 <!doctype html>
 <html lang="en">
   <head>
@@ -19,6 +26,17 @@
       a { color: #0366d6; text-decoration: none; }
       a:hover { text-decoration: underline; }
       .description { color: #555; font-size: 0.9rem; margin-top: 0.1rem; }
+      .mtls-indicator {
+        display: inline-flex;
+        margin-left: 0.35rem;
+        vertical-align: -0.15em;
+      }
+      .mtls-indicator svg {
+        width: 0.85rem;
+        height: 0.85rem;
+      }
+      .mtls-locked { color: #1a7f37; }
+      .mtls-unlocked { color: #9a6700; }
       .site-icon {
         width: 1rem;
         height: 1rem;
@@ -35,7 +53,7 @@
     <ul>
       {{- range .Sites }}{{ if and .External (proxy .) }}
       <li>
-        <a href="https://{{ .Subdomain }}.{{ $.Domain }}">{{ if .IconURL }}<img class="site-icon" src="{{ .IconURL }}" alt="" width="16" height="16" loading="lazy" aria-hidden="true" />{{ end }}{{ .Subdomain }}</a>
+        <a href="https://{{ .Subdomain }}.{{ $.Domain }}">{{ if .IconURL }}<img class="site-icon" src="{{ .IconURL }}" alt="" width="16" height="16" loading="lazy" aria-hidden="true" />{{ end }}{{ .Subdomain }}</a>{{ template "mtls-status" . }}
         {{- if .Description }}
         <div class="description">{{ .Description }}</div>
         {{- end }}
@@ -47,7 +65,7 @@
     <ul>
       {{- range .Sites }}{{ if and (not .External) (proxy .) }}
       <li>
-        <a href="https://{{ .Subdomain }}.{{ $.Domain }}">{{ if .IconURL }}<img class="site-icon" src="{{ .IconURL }}" alt="" width="16" height="16" loading="lazy" aria-hidden="true" />{{ end }}{{ .Subdomain }}</a>
+        <a href="https://{{ .Subdomain }}.{{ $.Domain }}">{{ if .IconURL }}<img class="site-icon" src="{{ .IconURL }}" alt="" width="16" height="16" loading="lazy" aria-hidden="true" />{{ end }}{{ .Subdomain }}</a>{{ template "mtls-status" . }}
         {{- if .Description }}
         <div class="description">{{ .Description }}</div>
         {{- end }}
