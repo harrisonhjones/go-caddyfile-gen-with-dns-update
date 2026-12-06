@@ -18,7 +18,9 @@ type testCaddyfileData struct {
 	CertFile     string
 	KeyFile      string
 	WebRoot      string
+	MtlsCA       string
 	Sites        []Site
+	MtlsSites    []Site
 }
 
 func renderCaddyfileForTest(t *testing.T, sites []Site) string {
@@ -32,6 +34,11 @@ func renderCaddyfileForTest(t *testing.T, sites []Site) string {
 		KeyFile:      "/etc/caddy/key.pem",
 		WebRoot:      "/var/www",
 		Sites:        sites,
+	}
+	for _, site := range sites {
+		if site.Mtls && (site.Proxy == nil || *site.Proxy) {
+			data.MtlsSites = append(data.MtlsSites, site)
+		}
 	}
 	funcs := template.FuncMap{
 		"not":   func(b bool) bool { return !b },
