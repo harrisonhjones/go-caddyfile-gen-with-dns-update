@@ -61,6 +61,7 @@ type Site struct {
 	Description   string   `json:"description"`    // optional; shown beneath the site's link on the index page
 	ManageDNS     *bool    `json:"manage-dns"`     // default: true
 	Proxy         *bool    `json:"proxy"`          // default: true; if false, skips Caddyfile entry but still manages DNS
+	Mtls          bool     `json:"mtls"`           // require a client certificate signed by Config.MtlsCA
 }
 
 // Config holds all settings loaded from config.json.
@@ -69,6 +70,7 @@ type Config struct {
 	LocalWebRoot string `json:"local-webroot"`
 	Addr         string `json:"addr"`      // DNS A record value for proxied sites (i.e. the Caddy server's IP)
 	CaddyFmt     *bool  `json:"caddy-fmt"` // pointer so we can detect absence and default to true
+	MtlsCA       string `json:"mtls-ca"`   // CA file on the Caddy host used to verify client certificates
 	Sites        []Site `json:"sites"`
 	UnifiAPIKey  string `env:"UNIFI_API_KEY"`
 	UnifiSiteId  string `env:"UNIFI_SITE_ID"`
@@ -88,6 +90,14 @@ func (c Config) Validate(_ context.Context) error {
 	}
 	if len(c.Sites) == 0 {
 		missing = append(missing, "sites")
+	}
+	if c.MtlsCA == "" {
+		for _, site := range c.Sites {
+			if site.Mtls && (site.Proxy == nil || *site.Proxy) {
+				missing = append(missing, "mtls-ca (required when any proxied site has mtls=true)")
+				break
+			}
+		}
 	}
 	if len(missing) > 0 {
 		return fmt.Errorf("missing required config field(s): %s", strings.Join(missing, ", "))
@@ -118,6 +128,45 @@ func loadConfig(path string) (Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// caddyfileData is the data passed to caddyfile.tmpl.
+type caddyfileData struct {
+	Domain       string
+	InternalCIDR string
+	CertFile     string
+	KeyFile      string
+	WebRoot      string
+	MtlsCA       string
+	Sites        []Site
+	MtlsSites    []Site
+}
+
+// newCaddyfileData builds template data, separating proxied mTLS sites so they
+// can be emitted as exact-host blocks outside the wildcard block.
+func newCaddyfileData(cfg Config) caddyfileData {
+	data := caddyfileData{
+		Domain:       domain,
+		InternalCIDR: internalCIDR,
+		CertFile:     certFile,
+		KeyFile:      keyFile,
+		WebRoot:      cfg.CaddyWebRoot,
+		MtlsCA:       cfg.MtlsCA,
+		Sites:        cfg.Sites,
+	}
+	for _, site := range cfg.Sites {
+		if site.Mtls && (site.Proxy == nil || *site.Proxy) {
+			data.MtlsSites = append(data.MtlsSites, site)
+		}
+	}
+	return data
+}
+
+func templateFuncs() template.FuncMap {
+	return template.FuncMap{
+		"not":   func(b bool) bool { return !b },
+		"proxy": func(s Site) bool { return s.Proxy == nil || *s.Proxy },
+	}
 }
 
 func backupIfExists(path string) error {
@@ -186,26 +235,9 @@ func main() {
 		}
 	}
 
-	data := struct {
-		Domain       string
-		InternalCIDR string
-		CertFile     string
-		KeyFile      string
-		WebRoot      string
-		Sites        []Site
-	}{
-		Domain:       domain,
-		InternalCIDR: internalCIDR,
-		CertFile:     certFile,
-		KeyFile:      keyFile,
-		WebRoot:      cfg.CaddyWebRoot,
-		Sites:        cfg.Sites,
-	}
+	data := newCaddyfileData(cfg)
 
-	funcs := template.FuncMap{
-		"not":   func(b bool) bool { return !b },
-		"proxy": func(s Site) bool { return s.Proxy == nil || *s.Proxy },
-	}
+	funcs := templateFuncs()
 
 	if err := backupIfExists(outputFile); err != nil {
 		log.Fatalf("error: %v", err)

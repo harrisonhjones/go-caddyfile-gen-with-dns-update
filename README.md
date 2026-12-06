@@ -23,6 +23,7 @@ DNS records are synced automatically via the UniFi API when `UNIFI_API_KEY` and 
 | `local-webroot` | string | Local path to write `index.html` to (required) |
 | `addr` | string | IP address of the Caddy server; used as the DNS A record for all proxied sites (required) |
 | `caddy-fmt` | bool | Run `caddy fmt` on the generated Caddyfile (default: true) |
+| `mtls-ca` | string | Path to the CA certificate on the Caddy host used to verify client certificates. Required when any proxied site sets `mtls: true` |
 | `sites` | array | List of site entries (required; see below) |
 
 Site entry fields:
@@ -36,6 +37,7 @@ Site entry fields:
 | `description` | string | Optional text shown beneath the site's link on the index page |
 | `manage-dns` | bool | Whether to sync a DNS record for this site (default: true) |
 | `proxy` | bool | Whether to create a reverse proxy entry in the Caddyfile (default: true). Set to false to manage DNS only |
+| `mtls` | bool | Require clients to present a certificate signed by `mtls-ca` (default: false) |
 
 A site with `proxy: false` and `manage-dns: false` is a no-op and will produce a warning.
 
@@ -51,6 +53,26 @@ For example, this keeps an external site public except for an admin area and pri
 ```
 
 Paths are matched using Caddy's `path` matcher. A path such as `/admin` matches that exact path; use `/admin/*` to include everything beneath it. Requests from outside the internal CIDR to these paths are aborted before the reverse proxy handler.
+
+### Mutual TLS (mTLS)
+
+Set `mtls: true` on a site to require client certificates. When any proxied site uses mTLS, `mtls-ca` must be set to the CA certificate (PEM) on the Caddy host that signed the client certificates:
+
+```json
+{
+  "mtls-ca": "/etc/caddy/client-ca.pem",
+  "sites": [
+    {
+      "subdomain": "secure",
+      "external": true,
+      "addr": "192.168.0.123:8443",
+      "mtls": true
+    }
+  ]
+}
+```
+
+The CA file must exist on the Caddy host and be readable by Caddy. Clients must present a certificate signed by that CA; Caddy rejects connections without a valid client certificate (`require_and_verify`). Each mTLS site is emitted as an exact-host site block so its TLS client-auth policy does not affect other sites. If an mTLS site also uses `internal-paths`, those path restrictions are enforced inside its exact-host block.
 
 Environment variables:
 

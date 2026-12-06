@@ -18,6 +18,7 @@
     @internal remote_ip {{ .InternalCIDR }}
 {{ range .Sites }}
     {{- if not (proxy .) }}{{ continue }}{{ end }}
+    {{- if .Mtls }}{{ continue }}{{ end }}
     {{- $host := printf "%s.%s" .Subdomain $.Domain }}
     {{- if not .External }}
     @{{ .Subdomain }}-external {
@@ -62,3 +63,43 @@
         abort
     }
 }
+{{- range .MtlsSites }}
+{{- $host := printf "%s.%s" .Subdomain $.Domain }}
+
+{{ $host }} {
+    tls {{ $.CertFile }} {{ $.KeyFile }} {
+        client_auth {
+            mode require_and_verify
+            trust_pool file {{ $.MtlsCA }}
+        }
+    }
+    {{- if not .External }}
+    @{{ .Subdomain }}-external {
+        host {{ $host }}
+        not remote_ip {{ $.InternalCIDR }}
+    }
+    handle @{{ .Subdomain }}-external {
+        abort
+    }
+    {{ end }}
+    {{- if .InternalPaths }}
+    @{{ .Subdomain }}-internal-paths-external {
+        host {{ $host }}
+        path{{ range .InternalPaths }} {{ . }}{{ end }}
+        not remote_ip {{ $.InternalCIDR }}
+    }
+    handle @{{ .Subdomain }}-internal-paths-external {
+        abort
+    }
+    {{ end }}
+    @{{ .Subdomain }} host {{ $host }}
+    handle @{{ .Subdomain }} {
+        reverse_proxy {{ .Addr }}
+    }
+
+    # Fallback for otherwise unhandled requests
+    handle {
+        abort
+    }
+}
+{{- end }}
