@@ -17,15 +17,6 @@ type descriptionIndexData struct {
 	Sites  []Site
 }
 
-type descriptionCaddyfileData struct {
-	Domain       string
-	InternalCIDR string
-	CertFile     string
-	KeyFile      string
-	WebRoot      string
-	Sites        []Site
-}
-
 func renderIndexForDescriptionTest(t *testing.T, sites []Site) string {
 	t.Helper()
 
@@ -53,18 +44,11 @@ func renderCaddyfileForDescriptionTest(t *testing.T, sites []Site) string {
 	t.Helper()
 
 	dest := filepath.Join(t.TempDir(), "Caddyfile")
-	data := descriptionCaddyfileData{
-		Domain:       "5058cl.hhj.me",
-		InternalCIDR: "192.168.0.0/24",
-		CertFile:     "/etc/caddy/cert.pem",
-		KeyFile:      "/etc/caddy/key.pem",
-		WebRoot:      "/var/www",
+	data := newCaddyfileData(Config{
+		CaddyWebRoot: "/var/www",
 		Sites:        sites,
-	}
-	funcs := template.FuncMap{
-		"not":   func(b bool) bool { return !b },
-		"proxy": func(s Site) bool { return s.Proxy == nil || *s.Proxy },
-	}
+	})
+	funcs := templateFuncs()
 
 	if err := generate(caddyfileTmpl, dest, funcs, data); err != nil {
 		t.Fatalf("generate Caddyfile: %v", err)
