@@ -8,6 +8,8 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	htmltemplate "html/template"
+	"io"
 	"log"
 	"net/netip"
 	"os"
@@ -56,6 +58,7 @@ type Site struct {
 	External      bool     `json:"external"`
 	Addr          string   `json:"addr"`
 	InternalPaths []string `json:"internal-paths"` // paths that remain internal-only when external is true
+	Description   string   `json:"description"`    // optional; shown beneath the site's link on the index page
 	ManageDNS     *bool    `json:"manage-dns"`     // default: true
 	Proxy         *bool    `json:"proxy"`          // default: true; if false, skips Caddyfile entry but still manages DNS
 }
@@ -134,6 +137,24 @@ func generate(tmplSrc, dest string, funcMap template.FuncMap, data any) error {
 	if err != nil {
 		return fmt.Errorf("parse template for %s: %w", dest, err)
 	}
+	return executeTemplate(tmpl, dest, data)
+}
+
+// generateHTML renders the index page with html/template so site-provided
+// text (e.g. descriptions) is escaped rather than interpreted as HTML.
+func generateHTML(tmplSrc, dest string, funcMap template.FuncMap, data any) error {
+	tmpl, err := htmltemplate.New("").Funcs(htmltemplate.FuncMap(funcMap)).Parse(tmplSrc)
+	if err != nil {
+		return fmt.Errorf("parse template for %s: %w", dest, err)
+	}
+	return executeTemplate(tmpl, dest, data)
+}
+
+type templateExecutor interface {
+	Execute(w io.Writer, data any) error
+}
+
+func executeTemplate(tmpl templateExecutor, dest string, data any) error {
 	f, err := os.Create(dest)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", dest, err)
@@ -196,7 +217,7 @@ func main() {
 	log.Printf("Wrote Caddyfile to %s", outputFile)
 
 	indexDest := filepath.Join(cfg.LocalWebRoot, "index.html")
-	if err := generate(indexHTMLTmpl, indexDest, funcs, data); err != nil {
+	if err := generateHTML(indexHTMLTmpl, indexDest, funcs, data); err != nil {
 		log.Fatalf("error: %v", err)
 	}
 	log.Printf("Wrote index page to %s", indexDest)

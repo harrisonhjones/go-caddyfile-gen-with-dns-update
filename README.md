@@ -33,6 +33,7 @@ Site entry fields:
 | `external` | bool | Whether the site is publicly accessible |
 | `addr` | string | Upstream address (`host:port`) |
 | `internal-paths` | string array | Paths that remain internal-only even when `external` is true. Uses Caddy `path` matcher syntax |
+| `description` | string | Optional text shown beneath the site's link on the index page |
 | `manage-dns` | bool | Whether to sync a DNS record for this site (default: true) |
 | `proxy` | bool | Whether to create a reverse proxy entry in the Caddyfile (default: true). Set to false to manage DNS only |
 
