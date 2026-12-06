@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"text/template"
 	"time"
@@ -164,6 +165,16 @@ func newCaddyfileData(cfg Config) caddyfileData {
 	return data
 }
 
+// withSortedSitesForIndex returns a copy of the template data with Sites sorted
+// for the index page, leaving the original Caddyfile/DNS order untouched.
+func (d caddyfileData) withSortedSitesForIndex() caddyfileData {
+	d.Sites = append([]Site(nil), d.Sites...)
+	sort.SliceStable(d.Sites, func(i, j int) bool {
+		return strings.ToLower(d.Sites[i].Subdomain) < strings.ToLower(d.Sites[j].Subdomain)
+	})
+	return d
+}
+
 func templateFuncs() template.FuncMap {
 	return template.FuncMap{
 		"not":   func(b bool) bool { return !b },
@@ -255,7 +266,7 @@ func main() {
 	log.Printf("Wrote Caddyfile to %s", outputFile)
 
 	indexDest := filepath.Join(cfg.LocalWebRoot, "index.html")
-	if err := generateHTML(indexHTMLTmpl, indexDest, funcs, data); err != nil {
+	if err := generateHTML(indexHTMLTmpl, indexDest, funcs, data.withSortedSitesForIndex()); err != nil {
 		log.Fatalf("error: %v", err)
 	}
 	log.Printf("Wrote index page to %s", indexDest)
