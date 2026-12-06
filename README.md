@@ -7,7 +7,7 @@ A small Go program that generates a [Caddyfile](https://caddyserver.com/docs/cad
 - `config.json` — defines the list of subdomains, whether they're externally accessible, and their upstream addresses
 - `caddyfile.tmpl` — template for the generated `Caddyfile`
 - `index.html.tmpl` — template for the generated `index.html` landing page
-- Both templates are embedded into the binary at compile time, so only the binary and `config.json` are needed on the server
+- Both templates are embedded into the binary at compile time, so only the binary and `config.json` are needed on the server. If local icons are configured, their source images must also be readable at generation time; the copies under `icons/` are what Caddy serves
 
 Internal-only services use Caddy's `abort` pattern to silently drop external requests. External services are proxied without restriction by default, but individual paths can also be marked internal-only with `internal-paths`.
 
@@ -33,6 +33,7 @@ Site entry fields:
 | `subdomain` | string | Subdomain prefix |
 | `external` | bool | Whether the site is publicly accessible |
 | `addr` | string | Upstream address (`host:port`) |
+| `icon` | string | Optional icon for the index page: an `http`/`https` URL or a local image path (see [Site icons](#site-icons)) |
 | `internal-paths` | string array | Paths that remain internal-only even when `external` is true. Uses Caddy `path` matcher syntax |
 | `description` | string | Optional text shown beneath the site's link on the index page |
 | `manage-dns` | bool | Whether to sync a DNS record for this site (default: true) |
@@ -73,6 +74,36 @@ Set `mtls: true` on a site to require client certificates. When any proxied site
 ```
 
 The CA file must exist on the Caddy host and be readable by Caddy. Clients must present a certificate signed by that CA; Caddy rejects connections without a valid client certificate (`require_and_verify`). Each mTLS site is emitted as an exact-host site block so its TLS client-auth policy does not affect other sites. If an mTLS site also uses `internal-paths`, those path restrictions are enforced inside its exact-host block.
+### Site icons
+
+The optional `icon` field adds a small image next to the site's link on the generated index page. It accepts either an HTTP(S) URL or a local image path:
+
+```json
+{
+  "subdomain": "docs",
+  "external": true,
+  "addr": "192.168.0.123:8080",
+  "icon": "https://cdn.example.com/icons/docs.png"
+}
+```
+
+```json
+{
+  "subdomain": "photos",
+  "external": false,
+  "addr": "192.168.0.123:2345",
+  "icon": "assets/photos.png"
+}
+```
+
+- **URL icons** (`http://` or `https://`) are used directly as the image source and are not downloaded or copied. Only configure URLs whose scheme and host you trust.
+- **Local icons** may use an absolute path or a path relative to the directory containing `config.json`. The source must be a non-empty regular file with one of these extensions: `.apng`, `.avif`, `.bmp`, `.gif`, `.ico`, `.jpeg`, `.jpg`, `.png`, `.svg`, or `.webp`.
+- During generation, each local image is copied into `<local-webroot>/icons/`. The filename is derived from a sanitized form of the subdomain plus the source extension (for example, `docs.png`), and the page references it as the relative URL `icons/docs.png`. The `icons` directory is created automatically, and existing generated icons are replaced on the next run.
+- Missing files, directories, empty files, and unsupported extensions produce an error instead of an invalid index page. Icon filenames cannot escape the `icons` directory.
+- Icons are rendered only for sites that are shown on the index page; icon configuration has no effect on the generated Caddyfile.
+- The rendered URL is stored in an internal `IconURL` field. It is not a supported `config.json` field and cannot be supplied directly.
+
+**Privacy note:** when a site uses an external icon URL, every visitor's browser contacts that third-party host to load the image, which can expose the visitor's IP address, user agent, and related request metadata. Use a local icon instead if you do not want that third-party request.
 
 Environment variables:
 
