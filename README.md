@@ -37,6 +37,7 @@ Site entry fields:
 | `addr` | string | Upstream address (`host:port`) |
 | `icon` | string | Optional icon for the index page: an `http`/`https` URL or a local image path (see [Site icons](#site-icons)) |
 | `internal-paths` | string array | Paths that remain internal-only even when `external` is true. Uses Caddy `path` matcher syntax |
+| `mtls-only-paths` | string array | Paths that external clients may access only with a valid client certificate. Uses Caddy `path` matcher syntax; internal clients do not need a certificate |
 | `description` | string | Optional text shown beneath the site's link on the index page |
 | `manage-dns` | bool | Whether to sync a DNS record for this site (default: true) |
 | `proxy` | bool | Whether to create a reverse proxy entry in the Caddyfile (default: true). Set to false to manage DNS only |
@@ -56,6 +57,33 @@ For example, this keeps an external site public except for an admin area and pri
 ```
 
 Paths are matched using Caddy's `path` matcher. A path such as `/admin` matches that exact path; use `/admin/*` to include everything beneath it. Requests from outside the internal CIDR to these paths are aborted before the reverse proxy handler.
+
+### mTLS-only paths
+
+`mtls-only-paths` lets an external site keep most routes public while requiring a client certificate for specific paths. It uses the same Caddy `path` matcher syntax as `internal-paths`:
+
+```json
+{
+  "mtls-ca": "/etc/caddy/root.crt",
+  "sites": [
+    {
+      "subdomain": "send",
+      "external": true,
+      "addr": "192.168.0.123:1443",
+      "internal-paths": ["/admin"],
+      "mtls-only-paths": ["/", "/login", "/api/ws", "/api/upload"]
+    }
+  ]
+}
+```
+
+For a matching path, requests from the internal CIDR are allowed without a certificate, while requests from elsewhere must present a valid certificate signed by `mtls-ca`. All other paths remain public. A path listed in both `internal-paths` and `mtls-only-paths` is internal-only: a client certificate does not grant external access.
+
+For Send, keep download routes such as `/download/*` out of both lists so recipients can download without a client certificate.
+
+A site cannot set both `mtls: true` and `mtls-only-paths`; the former requires a certificate for every route, while the latter protects only the listed routes. `mtls-ca` is required when either option is used.
+
+Per-route mTLS is implemented with Caddy's `verify_if_given` mode and an HTTP-layer check. Because TLS client authentication begins during the handshake, Caddy asks for a certificate on every connection to the host. Browsers may therefore prompt for a certificate even on public routes; clients without one can still use the unprotected paths. A client that presents an invalid or untrusted certificate is rejected during the handshake. This is a TLS-level limitation, not an application login.
 
 ### Mutual TLS (mTLS)
 

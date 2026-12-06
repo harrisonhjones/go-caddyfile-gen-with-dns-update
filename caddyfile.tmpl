@@ -18,7 +18,7 @@
     @internal remote_ip {{ .InternalCIDR }}
 {{ range .Sites }}
     {{- if not (proxy .) }}{{ continue }}{{ end }}
-    {{- if .Mtls }}{{ continue }}{{ end }}
+    {{- if or .Mtls .MtlsOnlyPaths }}{{ continue }}{{ end }}
     {{- $host := printf "%s.%s" .Subdomain $.Domain }}
     {{- if not .External }}
     @{{ .Subdomain }}-external {
@@ -69,7 +69,7 @@
 {{ $host }} {
     tls {{ $.CertFile }} {{ $.KeyFile }} {
         client_auth {
-            mode require_and_verify
+            mode {{ if .Mtls }}require_and_verify{{ else }}verify_if_given{{ end }}
             trust_pool file {{ $.MtlsCA }}
         }
     }
@@ -89,6 +89,17 @@
         not remote_ip {{ $.InternalCIDR }}
     }
     handle @{{ .Subdomain }}-internal-paths-external {
+        abort
+    }
+    {{ end }}
+    {{- if .MtlsOnlyPaths }}
+    @{{ .Subdomain }}-mtls-only-paths {
+        host {{ $host }}
+        path{{ range .MtlsOnlyPaths }} {{ . }}{{ end }}
+        not remote_ip {{ $.InternalCIDR }}
+        expression {http.request.tls.client.certificate_der_base64} == ""
+    }
+    handle @{{ .Subdomain }}-mtls-only-paths {
         abort
     }
     {{ end }}

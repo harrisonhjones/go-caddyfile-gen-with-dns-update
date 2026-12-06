@@ -61,6 +61,7 @@ type Site struct {
 	Icon          string   `json:"icon"`           // http/https URL or local image path
 	IconURL       string   `json:"-"`              // rendered icon source, populated during generation
 	InternalPaths []string `json:"internal-paths"` // paths that remain internal-only when external is true
+	MtlsOnlyPaths []string `json:"mtls-only-paths"` // paths that external clients may access only with a valid client certificate
 	Description   string   `json:"description"`    // optional; shown beneath the site's link on the index page
 	ManageDNS     *bool    `json:"manage-dns"`     // default: true
 	Proxy         *bool    `json:"proxy"`          // default: true; if false, skips Caddyfile entry but still manages DNS
@@ -81,6 +82,12 @@ type Config struct {
 
 // Validate checks that all required Config fields are non-zero.
 func (c Config) Validate(_ context.Context) error {
+	for _, site := range c.Sites {
+		if site.Mtls && len(site.MtlsOnlyPaths) > 0 {
+			return fmt.Errorf("site %q cannot set both mtls and mtls-only-paths", site.Subdomain)
+		}
+	}
+
 	var missing []string
 	if c.CaddyWebRoot == "" {
 		missing = append(missing, "caddy-webroot")
@@ -96,8 +103,8 @@ func (c Config) Validate(_ context.Context) error {
 	}
 	if c.MtlsCA == "" {
 		for _, site := range c.Sites {
-			if site.Mtls && (site.Proxy == nil || *site.Proxy) {
-				missing = append(missing, "mtls-ca (required when any proxied site has mtls=true)")
+			if (site.Mtls || len(site.MtlsOnlyPaths) > 0) && (site.Proxy == nil || *site.Proxy) {
+				missing = append(missing, "mtls-ca (required when any proxied site has mtls=true or mtls-only-paths set)")
 				break
 			}
 		}
@@ -158,7 +165,7 @@ func newCaddyfileData(cfg Config) caddyfileData {
 		Sites:        cfg.Sites,
 	}
 	for _, site := range cfg.Sites {
-		if site.Mtls && (site.Proxy == nil || *site.Proxy) {
+		if (site.Mtls || len(site.MtlsOnlyPaths) > 0) && (site.Proxy == nil || *site.Proxy) {
 			data.MtlsSites = append(data.MtlsSites, site)
 		}
 	}
