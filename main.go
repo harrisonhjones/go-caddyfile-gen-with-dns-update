@@ -57,6 +57,8 @@ type Site struct {
 	Subdomain     string   `json:"subdomain"`
 	External      bool     `json:"external"`
 	Addr          string   `json:"addr"`
+	Icon          string   `json:"icon"`           // http/https URL or local image path
+	IconURL       string   `json:"-"`              // rendered icon source, populated during generation
 	InternalPaths []string `json:"internal-paths"` // paths that remain internal-only when external is true
 	Description   string   `json:"description"`    // optional; shown beneath the site's link on the index page
 	ManageDNS     *bool    `json:"manage-dns"`     // default: true
@@ -141,7 +143,7 @@ func generate(tmplSrc, dest string, funcMap template.FuncMap, data any) error {
 }
 
 // generateHTML renders the index page with html/template so site-provided
-// text (e.g. descriptions) is escaped rather than interpreted as HTML.
+// text (e.g. descriptions and icon URLs) is escaped rather than interpreted as HTML.
 func generateHTML(tmplSrc, dest string, funcMap template.FuncMap, data any) error {
 	tmpl, err := htmltemplate.New("").Funcs(htmltemplate.FuncMap(funcMap)).Parse(tmplSrc)
 	if err != nil {
@@ -184,6 +186,10 @@ func main() {
 		if (site.Proxy != nil && !*site.Proxy) && (site.ManageDNS != nil && !*site.ManageDNS) {
 			log.Printf("WARN: site %s has proxy=false and manage-dns=false; this entry is a no-op", site.Subdomain)
 		}
+	}
+
+	if err := resolveSiteIcons(cfg.Sites, filepath.Dir(configFile), cfg.LocalWebRoot); err != nil {
+		log.Fatalf("error: prepare site icons: %v", err)
 	}
 
 	data := struct {
