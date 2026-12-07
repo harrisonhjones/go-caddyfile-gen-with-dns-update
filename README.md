@@ -37,6 +37,7 @@ Site entry fields:
 | `addr` | string | Upstream address (`host:port`) |
 | `icon` | string | Optional icon for the index page: an `http`/`https` URL or a local image path (see [Site icons](#site-icons)) |
 | `internal-paths` | string array | Paths that remain internal-only even when `external` is true. Uses Caddy `path` matcher syntax |
+| `block-paths` | string array | Paths that are aborted for every client, internal or external, regardless of mTLS. Uses Caddy `path` matcher syntax |
 | `description` | string | Optional text shown beneath the site's link on the index page |
 | `manage-dns` | bool | Whether to sync a DNS record for this site (default: true) |
 | `proxy` | bool | Whether to create a reverse proxy entry in the Caddyfile (default: true). Set to false to manage DNS only |
@@ -57,6 +58,19 @@ For example, this keeps an external site public except for an admin area and pri
 
 Paths are matched using Caddy's `path` matcher. A path such as `/admin` matches that exact path; use `/admin/*` to include everything beneath it. Requests from outside the internal CIDR to these paths are aborted before the reverse proxy handler.
 
+Use `block-paths` when a route must be disabled for every client, including internal clients and mTLS clients:
+
+```json
+{
+  "subdomain": "send",
+  "external": true,
+  "addr": "192.168.0.123:1443",
+  "block-paths": ["/", "/login", "/api/ws", "/api/upload"]
+}
+```
+
+Blocked paths are aborted unconditionally. The feature does not inspect whether mTLS is enabled. To make a route unavailable on a public hostname but available through a separate mTLS-protected hostname, put `block-paths` on the public site and leave it off the mTLS site; the mTLS site can point at the same backend. This is a route block, not an authentication mechanism.
+
 ### Mutual TLS (mTLS)
 
 Set `mtls: true` on a site to require client certificates. When any proxied site uses mTLS, `mtls-ca` must be set to the CA certificate (PEM) on the Caddy host that signed the client certificates:
@@ -75,7 +89,7 @@ Set `mtls: true` on a site to require client certificates. When any proxied site
 }
 ```
 
-The CA file must exist on the Caddy host and be readable by Caddy. Clients must present a certificate signed by that CA; Caddy rejects connections without a valid client certificate (`require_and_verify`). Each mTLS site is emitted as an exact-host site block so its TLS client-auth policy does not affect other sites. If an mTLS site also uses `internal-paths`, those path restrictions are enforced inside its exact-host block.
+The CA file must exist on the Caddy host and be readable by Caddy. Clients must present a certificate signed by that CA; Caddy rejects connections without a valid client certificate (`require_and_verify`). Each mTLS site is emitted as an exact-host site block so its TLS client-auth policy does not affect other sites. If an mTLS site also uses `internal-paths` or `block-paths`, those restrictions are enforced inside its exact-host block.
 
 On the generated index page, a green closed-lock icon marks a site with `mtls: true`. An amber open-lock icon marks a site that does not use mTLS. Hovering the icon shows its status.
 

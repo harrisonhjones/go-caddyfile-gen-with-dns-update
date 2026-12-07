@@ -29,6 +29,15 @@
         abort
     }
     {{ end }}
+    {{- if .BlockPaths }}
+    @{{ .Subdomain }}-blocked-paths {
+        host {{ $host }}
+        path{{ range .BlockPaths }} {{ . }}{{ end }}
+    }
+    handle @{{ .Subdomain }}-blocked-paths {
+        abort
+    }
+    {{ end }}
     {{- if .InternalPaths }}
     @{{ .Subdomain }}-internal-paths-external {
         host {{ $host }}
@@ -79,6 +88,15 @@
         not remote_ip {{ $.InternalCIDR }}
     }
     handle @{{ .Subdomain }}-external {
+        abort
+    }
+    {{ end }}
+    {{- if .BlockPaths }}
+    @{{ .Subdomain }}-blocked-paths {
+        host {{ $host }}
+        path{{ range .BlockPaths }} {{ . }}{{ end }}
+    }
+    handle @{{ .Subdomain }}-blocked-paths {
         abort
     }
     {{ end }}
