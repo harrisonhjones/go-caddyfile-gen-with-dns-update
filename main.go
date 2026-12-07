@@ -75,6 +75,7 @@ type Config struct {
 	Addr         string `json:"addr"`      // DNS A record value for proxied sites (i.e. the Caddy server's IP)
 	CaddyFmt     *bool  `json:"caddy-fmt"` // pointer so we can detect absence and default to true
 	MtlsCA       string `json:"mtls-ca"`   // CA file on the Caddy host used to verify client certificates
+	HomeMtls     bool   `json:"home-mtls"` // require a client certificate for the apex home page only
 	Sites        []Site `json:"sites"`
 	UnifiAPIKey  string `env:"UNIFI_API_KEY"`
 	UnifiSiteId  string `env:"UNIFI_SITE_ID"`
@@ -96,11 +97,15 @@ func (c Config) Validate(_ context.Context) error {
 		missing = append(missing, "sites")
 	}
 	if c.MtlsCA == "" {
+		needsMtlsCA := c.HomeMtls
 		for _, site := range c.Sites {
 			if site.Mtls && (site.Proxy == nil || *site.Proxy) {
-				missing = append(missing, "mtls-ca (required when any proxied site has mtls=true)")
+				needsMtlsCA = true
 				break
 			}
+		}
+		if needsMtlsCA {
+			missing = append(missing, "mtls-ca (required when home-mtls or any proxied site has mtls=true)")
 		}
 	}
 	if len(missing) > 0 {
@@ -142,6 +147,7 @@ type caddyfileData struct {
 	KeyFile      string
 	WebRoot      string
 	MtlsCA       string
+	HomeMtls     bool
 	Sites        []Site
 	MtlsSites    []Site
 }
@@ -156,6 +162,7 @@ func newCaddyfileData(cfg Config) caddyfileData {
 		KeyFile:      keyFile,
 		WebRoot:      cfg.CaddyWebRoot,
 		MtlsCA:       cfg.MtlsCA,
+		HomeMtls:     cfg.HomeMtls,
 		Sites:        cfg.Sites,
 	}
 	for _, site := range cfg.Sites {

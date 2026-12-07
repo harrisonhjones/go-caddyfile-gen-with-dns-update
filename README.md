@@ -25,7 +25,8 @@ DNS records are synced automatically via the UniFi API when `UNIFI_API_KEY` and 
 | `local-webroot` | string | Local path to write `index.html` to (required) |
 | `addr` | string | IP address of the Caddy server; used as the DNS A record for all proxied sites (required) |
 | `caddy-fmt` | bool | Run `caddy fmt` on the generated Caddyfile (default: true) |
-| `mtls-ca` | string | Path to the CA certificate on the Caddy host used to verify client certificates. Required when any proxied site sets `mtls: true` |
+| `mtls-ca` | string | Path to the CA certificate on the Caddy host used to verify client certificates. Required when `home-mtls` is true or any proxied site sets `mtls: true` |
+| `home-mtls` | bool | Require a client certificate for the apex home page only (default: false). Subdomains are not affected |
 | `sites` | array | List of site entries (required; see below) |
 
 Site entry fields:
@@ -90,6 +91,29 @@ Set `mtls: true` on a site to require client certificates. When any proxied site
 ```
 
 The CA file must exist on the Caddy host and be readable by Caddy. Clients must present a certificate signed by that CA; Caddy rejects connections without a valid client certificate (`require_and_verify`). Each mTLS site is emitted as an exact-host site block so its TLS client-auth policy does not affect other sites. If an mTLS site also uses `internal-paths` or `block-paths`, those restrictions are enforced inside its exact-host block.
+
+### Home-page mTLS
+
+Set `home-mtls: true` to protect only the apex home page (`5058cl.hhj.me`), without requiring mTLS on any subdomain:
+
+```json
+{
+  "home-mtls": true,
+  "mtls-ca": "/etc/caddy/root.crt",
+  "sites": [
+    {
+      "subdomain": "secure",
+      "external": true,
+      "addr": "192.168.0.123:8443",
+      "mtls": true
+    }
+  ]
+}
+```
+
+When enabled, the generator emits an exact-host block for `5058cl.hhj.me` with `client_auth` and removes the apex from the wildcard block. The wildcard block continues to serve subdomains, and their mTLS behavior is unchanged. The home page's exact-host block requires a valid client certificate from both internal and external clients.
+
+Without `home-mtls`, the home page keeps its existing behavior: it is served without a client certificate to internal clients and aborted for external clients.
 
 On the generated index page, a green closed-lock icon marks a site with `mtls: true`. An amber open-lock icon marks a site that does not use mTLS. Hovering the icon shows its status.
 

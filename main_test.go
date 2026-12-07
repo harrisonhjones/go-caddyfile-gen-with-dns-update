@@ -21,6 +21,7 @@ type testCaddyfileData struct {
 	MtlsCA       string
 	Sites        []Site
 	MtlsSites    []Site
+	HomeMtls     bool
 }
 
 func renderCaddyfileForTest(t *testing.T, sites []Site) string {

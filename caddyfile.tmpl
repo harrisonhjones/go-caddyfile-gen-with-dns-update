@@ -11,7 +11,7 @@
 {{- end }}{{ end }}
 #     {{ .Domain }} -> {{ .WebRoot }}
 
-*.{{ .Domain }}, {{ .Domain }} {
+{{ if .HomeMtls }}*.{{ .Domain }}{{ else }}*.{{ .Domain }}, {{ .Domain }}{{ end }} {
     tls {{ .CertFile }} {{ .KeyFile }}
 
     # Internal clients only ({{ .InternalCIDR }})
@@ -72,6 +72,28 @@
         abort
     }
 }
+{{- if .HomeMtls }}
+
+{{ .Domain }} {
+    tls {{ .CertFile }} {{ .KeyFile }} {
+        client_auth {
+            mode require_and_verify
+            trust_pool file {{ .MtlsCA }}
+        }
+    }
+
+    @home host {{ .Domain }}
+    handle @home {
+        root * {{ .WebRoot }}
+        file_server
+    }
+
+    # Fallback for otherwise unhandled requests
+    handle {
+        abort
+    }
+}
+{{- end }}
 {{- range .MtlsSites }}
 {{- $host := printf "%s.%s" .Subdomain $.Domain }}
 
