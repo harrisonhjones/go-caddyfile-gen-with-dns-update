@@ -61,6 +61,7 @@ type Site struct {
 	Icon          string   `json:"icon"`           // http/https URL or local image path
 	IconURL       string   `json:"-"`              // rendered icon source, populated during generation
 	InternalPaths []string `json:"internal-paths"` // paths that remain internal-only when external is true
+	BlockPaths    []string `json:"block-paths"`    // paths blocked for all clients, regardless of network or mTLS
 	Description   string   `json:"description"`    // optional; shown beneath the site's link on the index page
 	ManageDNS     *bool    `json:"manage-dns"`     // default: true
 	Proxy         *bool    `json:"proxy"`          // default: true; if false, skips Caddyfile entry but still manages DNS
