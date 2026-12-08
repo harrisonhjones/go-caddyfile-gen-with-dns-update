@@ -13,9 +13,6 @@
 
 {{ if .HomeMtls }}*.{{ .Domain }}{{ else }}*.{{ .Domain }}, {{ .Domain }}{{ end }} {
     tls {{ .CertFile }} {{ .KeyFile }}
-
-    # Internal clients only ({{ .InternalCIDR }})
-    @internal remote_ip {{ .InternalCIDR }}
 {{ range .Sites }}
     {{- if not (proxy .) }}{{ continue }}{{ end }}
     {{- if .Mtls }}{{ continue }}{{ end }}
@@ -38,6 +35,15 @@
         abort
     }
     {{ end }}
+    {{- if .AllowPaths }}
+    @{{ .Subdomain }}-not-allowed-paths {
+        host {{ $host }}
+        not path{{ range .AllowPaths }} {{ . }}{{ end }}
+    }
+    handle @{{ .Subdomain }}-not-allowed-paths {
+        abort
+    }
+    {{ end }}
     {{- if .InternalPaths }}
     @{{ .Subdomain }}-internal-paths-external {
         host {{ $host }}
@@ -53,6 +59,7 @@
         reverse_proxy {{ .Addr }}
     }
 {{ end }}
+{{- if not .HomeMtls }}
     @home-external {
         host {{ .Domain }}
         not remote_ip {{ .InternalCIDR }}
@@ -66,7 +73,7 @@
         root * {{ .WebRoot }}
         file_server
     }
-
+{{ end }}
     # Fallback for otherwise unhandled domains
     handle {
         abort
@@ -119,6 +126,15 @@
         path{{ range .BlockPaths }} {{ . }}{{ end }}
     }
     handle @{{ .Subdomain }}-blocked-paths {
+        abort
+    }
+    {{ end }}
+    {{- if .AllowPaths }}
+    @{{ .Subdomain }}-not-allowed-paths {
+        host {{ $host }}
+        not path{{ range .AllowPaths }} {{ . }}{{ end }}
+    }
+    handle @{{ .Subdomain }}-not-allowed-paths {
         abort
     }
     {{ end }}

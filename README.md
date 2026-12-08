@@ -39,6 +39,7 @@ Site entry fields:
 | `icon` | string | Optional icon for the index page: an `http`/`https` URL or a local image path (see [Site icons](#site-icons)) |
 | `internal-paths` | string array | Paths that remain internal-only even when `external` is true. Uses Caddy `path` matcher syntax |
 | `block-paths` | string array | Paths that are aborted for every client, internal or external, regardless of mTLS. Uses Caddy `path` matcher syntax |
+| `allow-paths` | string array | If set, **only** these paths are proxied; every other path is aborted for every client, regardless of mTLS. Uses Caddy `path` matcher syntax |
 | `description` | string | Optional text shown beneath the site's link on the index page |
 | `manage-dns` | bool | Whether to sync a DNS record for this site (default: true) |
 | `proxy` | bool | Whether to create a reverse proxy entry in the Caddyfile (default: true). Set to false to manage DNS only |
@@ -71,6 +72,23 @@ Use `block-paths` when a route must be disabled for every client, including inte
 ```
 
 Blocked paths are aborted unconditionally. The feature does not inspect whether mTLS is enabled. To make a route unavailable on a public hostname but available through a separate mTLS-protected hostname, put `block-paths` on the public site and leave it off the mTLS site; the mTLS site can point at the same backend. This is a route block, not an authentication mechanism.
+
+`block-paths` is a deny-list: any path not listed, including variants such as `/login/` or a new
+endpoint added by an app upgrade, is still proxied. For a public hostname that should expose only a
+small part of an app, prefer `allow-paths`, which aborts every path that is not listed:
+
+```json
+{
+  "subdomain": "send",
+  "external": true,
+  "addr": "192.168.0.123:1443",
+  "allow-paths": ["/download/*", "/api/download/*", "/assets/*"]
+}
+```
+
+Checks run in this order: `block-paths`, then `allow-paths`, then `internal-paths`, so a path must
+pass all three to reach the backend. Like `block-paths`, this is a route restriction, not
+authentication. Pair the public site with a separate mTLS site on the same backend for full access.
 
 ### Mutual TLS (mTLS)
 
