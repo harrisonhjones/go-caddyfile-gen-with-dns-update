@@ -86,6 +86,11 @@
         client_auth {
             mode require_and_verify
             trust_pool file {{ .MtlsCA }}
+            {{- if $.MtlsLeafFolder }}
+            verifier leaf {
+                folder {{ $.MtlsLeafFolder }}
+            }
+            {{- end }}
         }
     }
 
@@ -109,6 +114,11 @@
         client_auth {
             mode require_and_verify
             trust_pool file {{ $.MtlsCA }}
+            {{- if $.MtlsLeafFolder }}
+            verifier leaf {
+                folder {{ $.MtlsLeafFolder }}
+            }
+            {{- end }}
         }
     }
     {{- if not .External }}

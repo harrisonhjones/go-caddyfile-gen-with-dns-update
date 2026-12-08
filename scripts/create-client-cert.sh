@@ -19,6 +19,8 @@ Environment variables:
   CN       Certificate common name (default: 5058cl.hhj.me)
   DAYS     Certificate validity in days (default: 365)
   FORCE    Set to 1 to replace existing client files
+  LEAF_DIR Optional: pin the new certificate by copying it to
+           LEAF_DIR/client-<hostname>.pem (the host path of mtls-leaf-folder)
 EOF
 }
 
@@ -114,3 +116,12 @@ printf '  certificate: %s\n' "$crt"
 printf '  private key: %s\n' "$key"
 printf '  PKCS#12:     %s\n' "$p12"
 printf 'Import the PKCS#12 file into the client device certificate store.\n'
+
+if [[ -n "${LEAF_DIR:-}" ]]; then
+  # Caddy's leaf folder loader only reads *.pem files.
+  pinned="$LEAF_DIR/$base.pem"
+  mkdir -p "$LEAF_DIR"
+  (umask 022; cp "$crt" "$pinned")
+  printf '\nPinned certificate: %s\n' "$pinned"
+  printf 'Run "caddy reload --force" so Caddy loads it (a plain reload is skipped when the Caddyfile is unchanged).\n'
+fi

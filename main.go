@@ -71,15 +71,16 @@ type Site struct {
 
 // Config holds all settings loaded from config.json.
 type Config struct {
-	CaddyWebRoot string `json:"caddy-webroot"`
-	LocalWebRoot string `json:"local-webroot"`
-	Addr         string `json:"addr"`      // DNS A record value for proxied sites (i.e. the Caddy server's IP)
-	CaddyFmt     *bool  `json:"caddy-fmt"` // pointer so we can detect absence and default to true
-	MtlsCA       string `json:"mtls-ca"`   // CA file on the Caddy host used to verify client certificates
-	HomeMtls     bool   `json:"home-mtls"` // require a client certificate for the apex home page only
-	Sites        []Site `json:"sites"`
-	UnifiAPIKey  string `env:"UNIFI_API_KEY"`
-	UnifiSiteId  string `env:"UNIFI_SITE_ID"`
+	CaddyWebRoot   string `json:"caddy-webroot"`
+	LocalWebRoot   string `json:"local-webroot"`
+	Addr           string `json:"addr"`             // DNS A record value for proxied sites (i.e. the Caddy server's IP)
+	CaddyFmt       *bool  `json:"caddy-fmt"`        // pointer so we can detect absence and default to true
+	MtlsCA         string `json:"mtls-ca"`          // CA file on the Caddy host used to verify client certificates
+	HomeMtls       bool   `json:"home-mtls"`        // require a client certificate for the apex home page only
+	MtlsLeafFolder string `json:"mtls-leaf-folder"` // optional: Caddy-host folder of pinned client certs (*.pem); only these are accepted
+	Sites          []Site `json:"sites"`
+	UnifiAPIKey    string `env:"UNIFI_API_KEY"`
+	UnifiSiteId    string `env:"UNIFI_SITE_ID"`
 }
 
 // Validate checks that all required Config fields are non-zero.
@@ -142,29 +143,31 @@ func loadConfig(path string) (Config, error) {
 
 // caddyfileData is the data passed to caddyfile.tmpl.
 type caddyfileData struct {
-	Domain       string
-	InternalCIDR string
-	CertFile     string
-	KeyFile      string
-	WebRoot      string
-	MtlsCA       string
-	HomeMtls     bool
-	Sites        []Site
-	MtlsSites    []Site
+	Domain         string
+	InternalCIDR   string
+	CertFile       string
+	KeyFile        string
+	WebRoot        string
+	MtlsCA         string
+	HomeMtls       bool
+	MtlsLeafFolder string
+	Sites          []Site
+	MtlsSites      []Site
 }
 
 // newCaddyfileData builds template data, separating proxied mTLS sites so they
 // can be emitted as exact-host blocks outside the wildcard block.
 func newCaddyfileData(cfg Config) caddyfileData {
 	data := caddyfileData{
-		Domain:       domain,
-		InternalCIDR: internalCIDR,
-		CertFile:     certFile,
-		KeyFile:      keyFile,
-		WebRoot:      cfg.CaddyWebRoot,
-		MtlsCA:       cfg.MtlsCA,
-		HomeMtls:     cfg.HomeMtls,
-		Sites:        cfg.Sites,
+		Domain:         domain,
+		InternalCIDR:   internalCIDR,
+		CertFile:       certFile,
+		KeyFile:        keyFile,
+		WebRoot:        cfg.CaddyWebRoot,
+		MtlsCA:         cfg.MtlsCA,
+		HomeMtls:       cfg.HomeMtls,
+		MtlsLeafFolder: cfg.MtlsLeafFolder,
+		Sites:          cfg.Sites,
 	}
 	for _, site := range cfg.Sites {
 		if site.Mtls && (site.Proxy == nil || *site.Proxy) {

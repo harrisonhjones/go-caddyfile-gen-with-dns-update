@@ -27,6 +27,7 @@ DNS records are synced automatically via the UniFi API when `UNIFI_API_KEY` and 
 | `caddy-fmt` | bool | Run `caddy fmt` on the generated Caddyfile (default: true) |
 | `mtls-ca` | string | Path to the CA certificate on the Caddy host used to verify client certificates. Required when `home-mtls` is true or any proxied site sets `mtls: true` |
 | `home-mtls` | bool | Require a client certificate for the apex home page only (default: false). Subdomains are not affected |
+| `mtls-leaf-folder` | string | Optional folder on the Caddy host of pinned client certificates (`*.pem`). When set, only those exact certificates are accepted. See [Pinning and revoking client certificates](#pinning-and-revoking-client-certificates) |
 | `sites` | array | List of site entries (required; see below) |
 
 Site entry fields:
@@ -156,8 +157,47 @@ Optional environment variables:
 | `CN` | `5058cl.hhj.me` | Common name placed in the client certificate |
 | `DAYS` | `365` | Certificate validity period |
 | `FORCE` | unset | Set to `1` to replace existing client files |
+| `LEAF_DIR` | unset | Pin the new certificate by copying it to `LEAF_DIR/client-<hostname>.pem` (host path of `mtls-leaf-folder`) |
 
 Import the resulting `.p12` file into the client's browser or operating-system certificate store. It contains the client private key and is protected by the export password you choose. Keep `root.key`, `intermediate.key`, and the client private key secure; only the `.p12` file needs to be copied to the client device. Run the script on a machine with `openssl` and read access to the CA files; if `/data/caddy/...` is only visible inside the Caddy container, point `CA_DIR` at the corresponding host mount or run it in an environment that has `openssl`.
+
+### Pinning and revoking client certificates
+
+By default Caddy accepts **every** certificate signed by `mtls-ca`, so a lost device's certificate
+stays valid until it expires. Set `mtls-leaf-folder` to a folder on the Caddy host to make Caddy
+accept only the client certificates in that folder:
+
+```json
+{
+  "mtls-ca": "/data/caddy/pki/authorities/local/root.crt",
+  "mtls-leaf-folder": "/data/caddy/mtls-clients"
+}
+```
+
+Every `client_auth` block (mTLS sites and `home-mtls`) then also gets:
+
+```
+verifier leaf {
+    folder /data/caddy/mtls-clients
+}
+```
+
+A client must pass **both** checks: its certificate is signed by `mtls-ca`, **and** it is an exact
+copy of a certificate in the folder.
+
+- **Pin a device:** copy its certificate (PEM) into the folder as `<name>.pem`, or run
+  `create-client-cert.sh` with `LEAF_DIR` set to the host path of the folder.
+- **Revoke a device:** delete its `.pem` from the folder.
+- **Apply either change:** `caddy reload --force`. Certificates are read only when the config
+  loads, and a plain `caddy reload` is **skipped** when the Caddyfile hasn't changed, so without
+  `--force` a revoked certificate keeps working.
+
+Notes:
+- Only files ending in **`.pem`** are read (one certificate per file; subfolders are included).
+  Other files, such as `.crt` files, are ignored.
+- An empty folder rejects every client (fails closed). Pin your existing certificates before
+  turning this on.
+- Requires a Caddy version with the `leaf` client-auth verifier (verified on v2.11.9).
 
 ### Site icons
 
